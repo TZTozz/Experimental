@@ -199,6 +199,10 @@
     </visual>
   </link>
 
+  <gazebo reference="scan_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
 
 
 </robot>
