@@ -139,21 +139,25 @@ def generate_launch_description():
             "/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
             "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
             #"/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V",
-            #"/camera/image@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/camera/image@sensor_msgs/msg/Image[gz.msgs.Image",
             "/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
             "/camera_joint/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double",
             "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
-           # "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
-           # "/scan/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
-           # "/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image",
-           # "/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
+            "/navsat@sensor_msgs/msg/NavSatFix[gz.msgs.NavSat",
+            "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
+            "/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
+            "/scan/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",],
+                output="screen",
+                parameters=[{'use_sim_time': True}],
 
-        ],
-        output="screen",
-        parameters=[
-            {'use_sim_time': True},
-        ]
     )
+    #  ,
+    #     output="screen",
+    #     parameters=[
+    #         {'use_sim_time': True},
+    #     ]
+    # ) 
 
     robot_controller_node = Node(
         package='erl1',
@@ -214,7 +218,7 @@ def generate_launch_description():
     launchDescriptionObject.add_action(ekf_node)
     launchDescriptionObject.add_action(robot_controller_node)
     launchDescriptionObject.add_action(velocity_node)
-    launchDescriptionObject.add_action(treasure_finder)
+    #launchDescriptionObject.add_action(treasure_finder)
     launchDescriptionObject.add_action(aruco_node)
 
     return launchDescriptionObject
