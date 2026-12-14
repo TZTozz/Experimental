@@ -11,12 +11,31 @@ find_package(rclcpp REQUIRED)
 find_package(custom_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(ament_cmake_python REQUIRED)
+find_package(plansys2_pddl_parser REQUIRED)
+find_package(plansys2_msgs REQUIRED)
+find_package(plansys2_domain_expert REQUIRED)
+find_package(plansys2_planner REQUIRED)
+find_package(plansys2_problem_expert REQUIRED)
+find_package(plansys2_executor REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav2_msgs REQUIRED)
 
 ament_python_install_package(scripts)
 
 add_executable(VelocityNode src/velocity_node.cpp)
+add_executable(get_plan_and_execute src/getplan_and_execute.cpp)
 ament_target_dependencies(VelocityNode rclcpp std_msgs custom_msgs geometry_msgs)
-
+ament_target_dependencies(get_plan_and_execute
+  rclcpp
+  plansys2_pddl_parser
+  plansys2_msgs
+  plansys2_domain_expert
+  plansys2_planner
+  plansys2_problem_expert
+  plansys2_executor
+  rclcpp_action
+)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -32,6 +51,7 @@ install(DIRECTORY
 
 install(TARGETS
   VelocityNode
+  get_plan_and_execute
   DESTINATION lib/${PROJECT_NAME}
 )
 
