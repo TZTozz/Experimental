@@ -20,6 +20,7 @@ find_package(plansys2_executor REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
+find_package(treasure_hunt_interfaces REQUIRED)
 
 ament_python_install_package(scripts)
 

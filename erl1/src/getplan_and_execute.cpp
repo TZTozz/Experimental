@@ -6,7 +6,6 @@
 #include "plansys2_problem_expert/ProblemExpertClient.hpp"
 #include "plansys2_executor/ExecutorClient.hpp"
 
-
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 #include <ostream>
@@ -22,13 +21,14 @@ std::ostream& operator<<(std::ostream& os, const plansys2_msgs::msg::Plan & plan
     return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const plansys2_msgs::action::ExecutePlan_Result & res)
-{
-    os << "ExecutePlan_Result { ";
-    os << "success: " << (res.success ? "true" : "false");
-    os << " }";
-    return os;
-}
+// ROS HUMBBLE
+// std::ostream& operator<<(std::ostream& os, const plansys2_msgs::action::ExecutePlan_Result & res)
+// {
+//     os << "ExecutePlan_Result { ";
+//     os << "success: " << (res.success ? "true" : "false");
+//     os << " }";
+//     return os;
+// }
 
 
 
@@ -40,14 +40,16 @@ public:
 
   void init()
   {
-    domain_expert_ = std::make_shared<plansys2::DomainExpertClient>();
-    planner_client_ = std::make_shared<plansys2::PlannerClient>();
-    problem_expert_ = std::make_shared<plansys2::ProblemExpertClient>();
-    executor_client_ = std::make_shared<plansys2::ExecutorClient>();
+    domain_expert_ = std::make_shared<plansys2::DomainExpertClient>(shared_from_this());
+    planner_client_ = std::make_shared<plansys2::PlannerClient>(shared_from_this());
+    problem_expert_ = std::make_shared<plansys2::ProblemExpertClient>(shared_from_this());
+    executor_client_ = std::make_shared<plansys2::ExecutorClient>(shared_from_this());
 
     action_feedback_sub_ = this->create_subscription<plansys2_msgs::msg::ActionExecutionInfo>(
         "/action_execution_info", 10,
         std::bind(&Controller::action_feedback_callback, this, std::placeholders::_1));
+
+    
   }
 
   void plan()

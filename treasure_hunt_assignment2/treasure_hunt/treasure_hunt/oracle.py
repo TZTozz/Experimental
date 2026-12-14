@@ -10,6 +10,7 @@ from rclpy.node import Node
 from treasure_hunt_interfaces.srv import GetClue
 
 
+
 def build_clues(ids, locations, descriptions, clue_locs, key_locs,
                 treasure_locs, key_here, treasure_here):
     """Return {marker_id: dict} from the parallel parameter lists."""
@@ -61,6 +62,7 @@ class Oracle(Node):
                                  g('treasure_here'))
         self.srv = self.create_service(GetClue, 'get_clue', self.get_clue_cb)
         self.get_logger().info(f'Oracle ready, markers: {sorted(self.clues)}')
+
 
     def get_clue_cb(self, request, response):
         clue = self.clues.get(request.marker_id)
