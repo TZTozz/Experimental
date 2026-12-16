@@ -17,7 +17,7 @@ class MoveAction : public plansys2::ActionExecutorClient
 {
 public:
   MoveAction()
-  : plansys2::ActionExecutorClient("move", 500ms), goal_sent_(false), progress_(0.0)
+  : plansys2::ActionExecutorClient("move"), progress_(0.0), goal_sent_(false)
   {
     odom_ = this->create_subscription<nav_msgs::msg::Odometry>(
       "/odom", 10,
@@ -43,12 +43,21 @@ private:
     std::string wp_to_navigate = args[2];
 
     double goal_x, goal_y;
-    if (wp_to_navigate == "bathroom") {
-      goal_x = -5.0;
-      goal_y = 2.0;
-    } else if (wp_to_navigate == "bedroom") {
-      goal_x = 4.0;
-      goal_y = -3.0;
+    if (wp_to_navigate == "StartingPoint") {
+      goal_x = 0.0;
+      goal_y = -2.0;
+    } else if (wp_to_navigate == "A") {
+      goal_x = -6.0;
+      goal_y = -6.0;
+    } else if (wp_to_navigate == "B") {
+      goal_x = 6.0;
+      goal_y = 6.0;
+    } else if (wp_to_navigate == "C") {
+      goal_x = 6.0;
+      goal_y = -6.0;
+    } else if (wp_to_navigate == "D") {
+      goal_x = -6.0;
+      goal_y = 6.0;
     } else {
       RCLCPP_ERROR(get_logger(), "Unknown waypoint: %s", wp_to_navigate.c_str());
       finish(false, 0.0, "Unknown waypoint");

@@ -25,7 +25,7 @@ private:
       std::cout << std::endl;
     }
 
-    std::cout << "\r\e[K" << std::flush;
+    std::cout << "\r\033[K" << std::flush;
     std::cout << "Claiming treasure ... [" << std::min(100.0, progress_ * 100.0) << "%]  " <<
       std::flush;
   }
