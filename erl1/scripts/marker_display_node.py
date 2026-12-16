@@ -30,7 +30,6 @@ class RobotController(Node):
         self.declare_parameter('target_reached_topic', 'target_reached')
         self.declare_parameter('image_topic', 'camera/image')
         self.declare_parameter('marker_image_topic', 'marker_image')
-        self.declare_parameter('custom_msg_topic', 'custom_msg')
         self.declare_parameter('marker_size', 0.2)
 
         def param(name):
@@ -41,7 +40,6 @@ class RobotController(Node):
         self.marker_info = ArucoDetection()
         self.image_info = CameraInfo()
         self.raw_image  = CompressedImage()
-        self.custom_msg = Box()
         self.bridge = CvBridge()
 
 
@@ -65,16 +63,14 @@ class RobotController(Node):
         self.z = 0.0
         self.first_marker = []  
         self.has_marker = False   
-        self.marker_array = []
 
 
         self.subscription = self.create_subscription(ArucoDetection, param('aruco_topic'), self.aruco_callback, 10)
         self.subscription_intrinsic = self.create_subscription(CameraInfo, param('camera_info_topic'),self.intrinsic_callback, 10)
-        self.subscription_marker_info = self.create_subscription(Int32, param('target_reached_topic'),self.target_reached_callback, 10)
         self.subscription_image = self.create_subscription(CompressedImage, param('image_topic'),self.image_callback, 10)
 
         self.publisher_marker = self.create_publisher(CompressedImage, param('marker_image_topic'), 10)
-        self.publisher_msg = self.create_publisher(Box, param('custom_msg_topic'), 10)
+        self.publisher_msg = self.create_publisher(Int32, param('target_reached_topic'), 10)
 
         self.get_logger().info('Robot Controller Node has been started.')
 
@@ -93,54 +89,27 @@ class RobotController(Node):
             self.z_depth = 0.0
             return
 
-        # Need this because we compare id to make sure we are at the target
-        self.first_marker = self.marker_info.markers[0]
-        self.marker_id = self.first_marker.marker_id 
-        #self.get_logger().info(f"I see {self.marker_id}")
-        
-        # Checking if we have seen the marker before and whether the next marker is the one we want (we have to go in sequence)
-        if self.marker_id in self.marker_array or self.marker_id == 0 or( self.marker_array and self.marker_id != self.marker_array[-1] + 1):
-            #self.get_logger().info(f"I ignore {self.marker_id}")
-            self.has_marker = False
-            return
-        else:
-            # so we send to velocity node if we use the correct marker
-            self.get_logger().info(f"{self.marker_array}")
-            self.has_marker = True     
+        self.has_marker = True     
 
-            # 3d position of the marker in camera frame               
-            self.x = self.first_marker.pose.position.x
-            self.y = self.first_marker.pose.position.y
-            self.z = self.first_marker.pose.position.z
-            self.orientation = self.first_marker.pose.orientation               # x, y, z, w
-            # self.get_logger().info(f'Marker information received.')
+        # 3d position of the marker in camera frame               
+        self.x = self.first_marker.pose.position.x
+        self.y = self.first_marker.pose.position.y
+        self.z = self.first_marker.pose.position.z
+        self.orientation = self.first_marker.pose.orientation               # x, y, z, w
+        # self.get_logger().info(f'Marker information received.')
 
-            # 2D position of the marker in image frame
-            self.x_px = self.k_matrix[0,0]*self.x/self.z + self.k_matrix[0,2]
-            self.y_px = self.k_matrix[1,1]*self.y/self.z + self.k_matrix[1,2]
-            self.radius = (self.marker_size*sqrt(2)/2)*self.k_matrix[0,0]/self.z
-            self.z_depth = self.z
-        
-            # Info needed for velocity node 
-            self.custom_msg.id = int(self.marker_id)
-            self.custom_msg.cx = int(self.x_px)
-            self.custom_msg.cy = int(self.y_px)
-            self.custom_msg.d = float(self.z_depth)
+        # 2D position of the marker in image frame
+        self.x_px = self.k_matrix[0,0]*self.x/self.z + self.k_matrix[0,2]
+        self.y_px = self.k_matrix[1,1]*self.y/self.z + self.k_matrix[1,2]
+        self.radius = (self.marker_size*sqrt(2)/2)*self.k_matrix[0,0]/self.z
+        self.z_depth = self.z
+    
+        # Info needed for velocity nodes 
+        self.publisher_msg.data = int(self.marker_id)
 
-            self.publisher_msg.publish(self.custom_msg)
-            # self.get_logger().info(f'Published custom message')
+        self.publisher_msg.publish(self.publisher_msg)
+        # self.get_logger().info(f'Published custom message')
             
-
-    def target_reached_callback(self, Int32):
-        # Get the id in return and add it to the marker_array to avoid reseeing it
-
-        if Int32.data == self.marker_id:
-            self.notify = True
-            self.marker_array.append(self.marker_id)
-            self.get_logger().info(f'marker appended')
-            self.get_logger().info(f"{self.marker_array}")
-        else:
-            self.notify = False
 
     def intrinsic_callback(self, msg):
 
@@ -167,7 +136,7 @@ class RobotController(Node):
         # Publishing on the marker_image topic
         # Publish the red circle, with the marker id on the image, until we are in reach of the marker 
         # Will be visualized in rviz2                
-        if self.notify==False and self.has_marker:   
+        if self.has_marker:   
             cv2.circle(img, (marker_cx,marker_cy ), r, (0, 0, 255), 2)
             cv2.putText(img,f"id {self.marker_id}",(marker_cx - r, marker_cy - r - 10),cv2.FONT_HERSHEY_SIMPLEX,1.0,(0, 0, 255),3,)
 
