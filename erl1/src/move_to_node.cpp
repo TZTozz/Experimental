@@ -3,31 +3,41 @@
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "nav2_msgs/action/navigate_to_pose.hpp"
-#include "nav_msgs/msg/odometry.hpp"
 #include "lifecycle_msgs/msg/transition.hpp"
-#include <memory>
-#include <chrono>
-#include <string>
+
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <memory>
+#include <string>
 
 using namespace std::chrono_literals;
+using NavigateToPose = nav2_msgs::action::NavigateToPose;
+using GoalHandleNav = rclcpp_action::ClientGoalHandle<NavigateToPose>;
 
 class MoveAction : public plansys2::ActionExecutorClient
 {
 public:
   MoveAction()
-  : plansys2::ActionExecutorClient("move"), progress_(0.0), goal_sent_(false)
+  : plansys2::ActionExecutorClient("move_to"),
+    progress_(0.0),
+    goal_sent_(false),
+    nav_finished_(false),
+    nav_succeeded_(false),
+    initial_dist_(-1.0)
   {
-    odom_ = this->create_subscription<nav_msgs::msg::Odometry>(
-      "/odom", 10,
-      std::bind(&MoveAction::odom_callback, this, std::placeholders::_1)
-    );
+    nav2_client_ = rclcpp_action::create_client<NavigateToPose>(this, "navigate_to_pose");
+  }
 
-    nav2_node_ = rclcpp::Node::make_shared("move_action_nav2_client");
-    nav2_client_ = rclcpp_action::create_client<nav2_msgs::action::NavigateToPose>(
-      nav2_node_, "navigate_to_pose"
-    );
+  rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
+  on_activate(const rclcpp_lifecycle::State & previous_state) override
+  {
+    progress_ = 0.0;
+    goal_sent_ = false;
+    nav_finished_ = false;
+    nav_succeeded_ = false;
+    initial_dist_ = -1.0;
+    return plansys2::ActionExecutorClient::on_activate(previous_state);
   }
 
 private:
@@ -35,18 +45,14 @@ private:
   {
     auto args = get_arguments();
     if (args.size() < 3) {
-      RCLCPP_ERROR(
-        get_logger(), "Not enough arguments (%zu): %s %s",
-        args.size(),
-        args.size() > 0 ? args[0].c_str() : "none",
-        args.size() > 1 ? args[1].c_str() : "none");
+      RCLCPP_ERROR(get_logger(), "Not enough arguments (%zu)", args.size());
       finish(false, 0.0, "Insufficient arguments");
       return;
     }
 
     std::string wp_to_navigate = args[2];
+    double goal_x = 0.0, goal_y = 0.0;
 
-    double goal_x, goal_y;
     if (wp_to_navigate == "start") {
       goal_x = 0.0;
       goal_y = -2.0;
@@ -76,62 +82,62 @@ private:
 
       geometry_msgs::msg::PoseStamped goal_pose;
       goal_pose.header.frame_id = "map";
+      goal_pose.header.stamp = this->now();
       goal_pose.pose.position.x = goal_x;
       goal_pose.pose.position.y = goal_y;
       goal_pose.pose.orientation.w = 1.0;
 
-      auto goal_msg = nav2_msgs::action::NavigateToPose::Goal();
+      auto goal_msg = NavigateToPose::Goal();
       goal_msg.pose = goal_pose;
 
-      rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions send_goal_options;
-      send_goal_options.result_callback =
-        [this, wp_to_navigate](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult & result)
+      rclcpp_action::Client<NavigateToPose>::SendGoalOptions options;
+      options.feedback_callback =
+        [this, wp_to_navigate](
+          GoalHandleNav::SharedPtr,
+          const std::shared_ptr<const NavigateToPose::Feedback> feedback)
         {
-          if (result.code != rclcpp_action::ResultCode::SUCCEEDED) {
-            RCLCPP_ERROR(get_logger(), "Navigation failed: %s", wp_to_navigate.c_str());
-            finish(false, 1.0, "Move failed");
+          double rem = feedback->distance_remaining;
+          if (initial_dist_ < 0.0 && rem > 0.0) {
+            initial_dist_ = rem;
+          }
+          if (initial_dist_ > 0.0) {
+            progress_ = std::clamp(1.0 - (rem / initial_dist_), 0.0, 0.99);
+          }
+          send_feedback(progress_, "Moving to " + wp_to_navigate);
+        };
+
+      options.result_callback =
+        [this, wp_to_navigate](const GoalHandleNav::WrappedResult & result)
+        {
+          nav_finished_ = true;
+          nav_succeeded_ = (result.code == rclcpp_action::ResultCode::SUCCEEDED);
+          if (!nav_succeeded_) {
+            RCLCPP_ERROR(get_logger(), "Navigation failed to %s", wp_to_navigate.c_str());
           }
         };
 
-      nav2_client_->async_send_goal(goal_msg, send_goal_options);
+      nav2_client_->async_send_goal(goal_msg, options);
       goal_sent_ = true;
-
-      start_x_ = current_x_;
-      start_y_ = current_y_;
+      return;
     }
 
-    // Feedback
-    double total_dist = std::hypot(goal_x - start_x_, goal_y - start_y_);
-    double rem_dist   = std::hypot(goal_x - current_x_, goal_y - current_y_);
-    progress_ = total_dist > 0.0 ? 1.0 - std::min(rem_dist / total_dist, 1.0) : 1.0;
-
-    send_feedback(progress_, "Moving to " + wp_to_navigate);
-
-    if (rem_dist < 0.6) {
-      goal_sent_= false;
-      progress_ = 1.0;
-      send_feedback(progress_, "Moving to " + wp_to_navigate);
-      RCLCPP_INFO(get_logger(), "Reached waypoint: %s", wp_to_navigate.c_str());
-      finish(true, 1.0, "Move completed");    // End of the action
+    if (nav_finished_) {
+      if (nav_succeeded_) {
+        RCLCPP_INFO(get_logger(), "Reached waypoint: %s", wp_to_navigate.c_str());
+        finish(true, 1.0, "Move completed");
+      } else {
+        finish(false, progress_, "Move failed");
+      }
     }
-
-    rclcpp::spin_some(nav2_node_);
-  }
-
-  void odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
-  {
-    current_x_ = msg->pose.pose.position.x;
-    current_y_ = msg->pose.pose.position.y;
   }
 
   float progress_;
   bool goal_sent_;
-  double start_x_ = 0.0, start_y_ = 0.0;
-  double current_x_ = 0.0, current_y_ = 0.0;
+  bool nav_finished_;
+  bool nav_succeeded_;
+  double initial_dist_;
 
-  rclcpp::Node::SharedPtr nav2_node_;
-  rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SharedPtr nav2_client_;
-  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_;
+  rclcpp_action::Client<NavigateToPose>::SharedPtr nav2_client_;
 };
 
 int main(int argc, char ** argv)
@@ -139,13 +145,10 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   auto node = std::make_shared<MoveAction>();
 
-  node->set_parameter(rclcpp::Parameter("action_name", "move"));
+  node->set_parameter(rclcpp::Parameter("action_name", "move_to"));
   node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
-  node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);
 
   rclcpp::spin(node->get_node_base_interface());
-
   rclcpp::shutdown();
-
   return 0;
 }

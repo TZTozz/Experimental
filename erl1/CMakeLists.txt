@@ -7,46 +7,46 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(lifecycle_msgs REQUIRED)
 find_package(custom_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(ament_cmake_python REQUIRED)
+find_package(nav2_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(aruco_opencv_msgs REQUIRED)
+find_package(treasure_hunt_interfaces REQUIRED)
 find_package(plansys2_pddl_parser REQUIRED)
 find_package(plansys2_msgs REQUIRED)
 find_package(plansys2_domain_expert REQUIRED)
 find_package(plansys2_planner REQUIRED)
 find_package(plansys2_problem_expert REQUIRED)
 find_package(plansys2_executor REQUIRED)
-find_package(rclcpp_action REQUIRED)
-find_package(geometry_msgs REQUIRED)
-find_package(nav2_msgs REQUIRED)
-find_package(std_msgs REQUIRED)
-find_package(treasure_hunt_interfaces REQUIRED)
 
 ament_python_install_package(scripts)
 
-add_executable(VelocityNode src/velocity_node.cpp)
 add_executable(MoveTo src/move_to_node.cpp)
 add_executable(ClaimTreasure src/claim_treasure_node.cpp)
 add_executable(PickKey src/pick_key_node.cpp)
 add_executable(ReadClue src/read_clue_node.cpp)
 add_executable(get_plan_and_execute src/getplan_and_execute.cpp)
-ament_target_dependencies(VelocityNode rclcpp std_msgs custom_msgs geometry_msgs)
 
 ament_target_dependencies(get_plan_and_execute
   rclcpp
+  rclcpp_action
   plansys2_pddl_parser
   plansys2_msgs
   plansys2_domain_expert
   plansys2_planner
   plansys2_problem_expert
   plansys2_executor
-  rclcpp_action
 )
 
 ament_target_dependencies(MoveTo
   rclcpp
   rclcpp_action
+  lifecycle_msgs
   plansys2_executor
   plansys2_msgs
   geometry_msgs
@@ -71,16 +71,12 @@ ament_target_dependencies(PickKey
 
 ament_target_dependencies(ReadClue
   rclcpp
-  std_msgs
   rclcpp_action
+  aruco_opencv_msgs
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
 )
-
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
 
 install(DIRECTORY
   launch
@@ -92,7 +88,6 @@ install(DIRECTORY
 )
 
 install(TARGETS
-  VelocityNode
   MoveTo
   ClaimTreasure
   PickKey
@@ -101,29 +96,10 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
-
-if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # comment the line when a copyright and license is added to all source files
-  set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # comment the line when this package is in a git repo and when
-  # a copyright and license is added to all source files
-  set(ament_cmake_cpplint_FOUND TRUE)
-  ament_lint_auto_find_test_dependencies()
-endif()
-
 install(PROGRAMS
-  scripts/marker_display_node.py
+  scripts/search_marker_node.py
   DESTINATION lib/${PROJECT_NAME}
-  RENAME RobotController
-)
-
-install(PROGRAMS
-  scripts/treasure_finder.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME TreasureFinder
+  RENAME SearchMarker
 )
 
 ament_package()

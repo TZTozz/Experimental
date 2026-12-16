@@ -1,29 +1,24 @@
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Command
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 from ament_index_python.packages import get_package_share_directory
 
 
 def generate_launch_description():
-
-
-    # Packages
     pkg_erl1 = get_package_share_directory('erl1')
     treasure_pkg = get_package_share_directory('treasure_hunt')
     ros2_nav = get_package_share_directory('ros2_navigation')
     aruco_pkg = get_package_share_directory('aruco_opencv')
-    
-    aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
-    oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
-   
-    
-    # For Plansys2
     bringup_dir = get_package_share_directory('plansys2_bringup')
-    print ("bringup_dir:", bringup_dir)
+
+    aruco_launch = os.path.join(aruco_pkg, 'launch', 'aruco_tracker.launch.xml')
+    oracle_launch = os.path.join(treasure_pkg, 'launch', 'oracle.launch.py')
+    pddl_params = os.path.join(pkg_erl1, 'config', 'action_node.yaml')
+
     model_file = LaunchConfiguration('model_file')
     problem_file = LaunchConfiguration('problem_file')
     namespace = LaunchConfiguration('namespace')
@@ -33,92 +28,65 @@ def generate_launch_description():
     end_action_bt_file = LaunchConfiguration('end_action_bt_file')
     bt_builder_plugin = LaunchConfiguration('bt_builder_plugin')
 
+    gazebo_models_path, _ = os.path.split(pkg_erl1)
+    gz_path = os.environ.get('GZ_SIM_RESOURCE_PATH', '')
+    os.environ['GZ_SIM_RESOURCE_PATH'] = gz_path + os.pathsep + gazebo_models_path
 
-    # Config files
-    controller_params = os.path.join(pkg_erl1, 'config', 'robot_controller.yaml')
-    velocity_params = os.path.join(pkg_erl1, 'config', 'velocity_node.yaml')
-    treasure_params = os.path.join(pkg_erl1, 'config', 'treasure_finder.yaml')
-    pddl_params = os.path.join(pkg_erl1, 'config', 'action_node.yaml')
+    rviz_launch_arg = DeclareLaunchArgument('rviz', default_value='true')
+    world_arg = DeclareLaunchArgument('world', default_value='treasure_world.sdf')
+    x_arg = DeclareLaunchArgument('x', default_value='0.0')
+    y_arg = DeclareLaunchArgument('y', default_value='-2.0')
+    yaw_arg = DeclareLaunchArgument('yaw', default_value='0.0')
+    model_arg = DeclareLaunchArgument('model', default_value='my_robot.urdf')
 
-    
-
-    gazebo_models_path, ignore_last_dir = os.path.split(pkg_erl1)
-    # lets Gazebo find package://erl1/... (e.g. the meshes)
-    gz_path = os.environ.get("GZ_SIM_RESOURCE_PATH", "")
-    os.environ["GZ_SIM_RESOURCE_PATH"] = gz_path + os.pathsep + gazebo_models_path
-
-    rviz_launch_arg = DeclareLaunchArgument(
-        'rviz', default_value='true',
-        description='Open RViz.'
-    )
-
-    world_arg = DeclareLaunchArgument(
-        'world', default_value='treasure_world.sdf',
-        description='Name of the Gazebo world file to load'
-    )
-
-    x_arg = DeclareLaunchArgument('x', default_value='0.0', description='Spawn x')
-    y_arg = DeclareLaunchArgument('y', default_value='-2.0', description='Spawn y')
-    yaw_arg = DeclareLaunchArgument('yaw', default_value='0.0', description='Spawn yaw')
-
-    model_arg = DeclareLaunchArgument(
-        'model', default_value='my_robot.urdf',
-        description='Name of the URDF description to load'
-    )
-
-    # Define the path to your URDF or Xacro file
     urdf_file_path = PathJoinSubstitution([
-        pkg_erl1,  # Replace with your package name
-        "urdf",
-        LaunchConfiguration('model')  # Replace with your URDF or Xacro file
+        pkg_erl1, 'urdf', LaunchConfiguration('model')
     ])
 
     world_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(pkg_erl1, 'launch', 'world.launch.py')),
+        launch_arguments={'world': LaunchConfiguration('world')}.items(),
+    )
+
+    localization_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(pkg_erl1, 'launch', 'world.launch.py'),
-        ),
-        launch_arguments={
-        'world': LaunchConfiguration('world'),
-        }.items()
+            os.path.join(ros2_nav, 'launch', 'localization.launch.py')
+        )
     )
 
     nav_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(ros2_nav, 'launch', 'navigation.launch.py'),
+            os.path.join(ros2_nav, 'launch', 'navigation.launch.py')
         )
     )
 
-    map_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(ros2_nav, 'launch', 'mapping.launch.py'),
-        )
+    aruco_tracker_launch = IncludeLaunchDescription(
+        AnyLaunchDescriptionSource(aruco_launch)
     )
 
-    # Launch rviz
+    oracle_node_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(oracle_launch)
+    )
+
     rviz_node = Node(
         package='rviz2',
         executable='rviz2',
         arguments=['-d', os.path.join(pkg_erl1, 'rviz', 'urdf.rviz')],
         condition=IfCondition(LaunchConfiguration('rviz')),
-        parameters=[
-            {'use_sim_time': True},
-        ]
     )
 
-    # Spawn the URDF model using the `/world/<world_name>/create` service
     spawn_urdf_node = Node(
-        package="ros_gz_sim",
-        executable="create",
+        package='ros_gz_sim',
+        executable='create',
         arguments=[
-            "-name", "my_robot",
-            "-topic", "robot_description",
-            "-x", LaunchConfiguration('x'), "-y", LaunchConfiguration('y'),
-            "-z", "0.5", "-Y", LaunchConfiguration('yaw')  # Initial spawn position
+            '-name', 'my_robot',
+            '-topic', 'robot_description',
+            '-x', LaunchConfiguration('x'),
+            '-y', LaunchConfiguration('y'),
+            '-z', '0.5',
+            '-Y', LaunchConfiguration('yaw'),
         ],
-        output="screen",
-        parameters=[
-            {'use_sim_time': True},
-        ]
+        output='screen',
     )
 
     robot_state_publisher_node = Node(
@@ -126,33 +94,16 @@ def generate_launch_description():
         executable='robot_state_publisher',
         name='robot_state_publisher',
         output='screen',
-        parameters=[
-            {'robot_description': Command(['xacro', ' ', urdf_file_path]),
-             'use_sim_time': True},
-        ],
-        remappings=[
-            ('/tf', 'tf'),
-            ('/tf_static', 'tf_static')
-        ]
-    )
-
-    joint_state_publisher_gui_node = Node(
-        package='joint_state_publisher_gui',
-        executable='joint_state_publisher_gui',
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'robot_description': Command(['xacro', ' ', urdf_file_path])}],
+        remappings=[('/tf', 'tf'), ('/tf_static', 'tf_static')],
     )
 
     gz_image_bridge_node = Node(
-        package="ros_gz_image",
-        executable="image_bridge",
-        arguments=[
-            "/camera/image",
-        ],
-        output="screen",
-        parameters=[
-            {'use_sim_time': True,
-             'camera.image.compressed.jpeg_quality': 75},
-        ],
+        package='ros_gz_image',
+        executable='image_bridge',
+        arguments=['/camera/image'],
+        output='screen',
+        parameters=[{'camera.image.compressed.jpeg_quality': 75}],
     )
 
     ekf_node = Node(
@@ -160,116 +111,93 @@ def generate_launch_description():
         executable='ekf_node',
         name='ekf_filter_node',
         output='screen',
-        parameters=[
-            os.path.join(pkg_erl1, 'config', 'ekf.yaml'),
-            {'use_sim_time': True},
-             ]
+        parameters=[os.path.join(pkg_erl1, 'config', 'ekf.yaml')],
     )
 
-
-
     gz_bridge_node = Node(
-        package="ros_gz_bridge",
-        executable="parameter_bridge",
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
         arguments=[
-            "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
-            "/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist",
-            "/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
-            "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
-            #"/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V",
-            #"/camera/image@sensor_msgs/msg/Image[gz.msgs.Image",
-            "/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
-            "/camera_joint/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double",
-            "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
-            "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
-           # "/scan/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
-           # "/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image",
-           # "/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
-
+            '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+            '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+            '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
+            '/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            '/camera_joint/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double',
+            '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
+            '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
         ],
-        output="screen",
-        parameters=[
-            {'use_sim_time': True},
-        ]
+        output='screen',
     )
 
     declare_model_file_cmd = DeclareLaunchArgument(
         'model_file',
-        default_value=os.path.join(treasure_pkg, "pddl", "treasure_domain.pddl"),
-        description='PDDL Model file'
+        default_value=os.path.join(treasure_pkg, 'pddl', 'treasure_domain.pddl'),
     )
-
     declare_problem_file_cmd = DeclareLaunchArgument(
-        'problem_file', 
-        default_value=os.path.join(treasure_pkg, "pddl", "treasure_problem.pddl"),
-        description='PDDL Problem file')
-        
-    declare_namespace_cmd = DeclareLaunchArgument(
-        'namespace',
-        default_value='',
-        description='Namespace')
-
+        'problem_file',
+        default_value=os.path.join(treasure_pkg, 'pddl', 'treasure_problem.pddl'),
+    )
+    declare_namespace_cmd = DeclareLaunchArgument('namespace', default_value='')
     declare_params_file_cmd = DeclareLaunchArgument(
         'params_file',
-        default_value=os.path.join(
-            bringup_dir, 'params', 'plansys2_params.yaml'),
-        description='Full path to the ROS2 parameters file to use for all launched nodes')
-        
+        default_value=os.path.join(bringup_dir, 'params', 'plansys2_params.yaml'),
+    )
     declare_action_bt_file_cmd = DeclareLaunchArgument(
         'action_bt_file',
         default_value=os.path.join(
             get_package_share_directory('plansys2_executor'),
-            'behavior_trees', 'plansys2_action_bt.xml'),
-        description='BT representing a PDDL action')
-
+            'behavior_trees', 'plansys2_action_bt.xml',
+        ),
+    )
     declare_start_action_bt_file_cmd = DeclareLaunchArgument(
         'start_action_bt_file',
         default_value=os.path.join(
             get_package_share_directory('plansys2_executor'),
-            'behavior_trees', 'plansys2_start_action_bt.xml'),
-        description='BT representing a PDDL start action')
-
+            'behavior_trees', 'plansys2_start_action_bt.xml',
+        ),
+    )
     declare_end_action_bt_file_cmd = DeclareLaunchArgument(
         'end_action_bt_file',
         default_value=os.path.join(
             get_package_share_directory('plansys2_executor'),
-            'behavior_trees', 'plansys2_end_action_bt.xml'),
-        description='BT representing a PDDL end action')
-
+            'behavior_trees', 'plansys2_end_action_bt.xml',
+        ),
+    )
     declare_bt_builder_plugin_cmd = DeclareLaunchArgument(
-        'bt_builder_plugin',
-        default_value='SimpleBTBuilder',
-        description='Behavior tree builder plugin.',
+        'bt_builder_plugin', default_value='SimpleBTBuilder'
     )
 
     domain_expert_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('plansys2_domain_expert'),
-            'launch',
-            'domain_expert_launch.py')),
+            'launch', 'domain_expert_launch.py',
+        )),
         launch_arguments={
             'model_file': model_file,
             'namespace': namespace,
-            'params_file': params_file
-        }.items())
-        
-        
+            'params_file': params_file,
+        }.items(),
+    )
+
     problem_expert_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('plansys2_problem_expert'),
-            'launch',
-            'problem_expert_launch.py')),
+            'launch', 'problem_expert_launch.py',
+        )),
         launch_arguments={
             'model_file': model_file,
             'problem_file': problem_file,
             'namespace': namespace,
-            'params_file': params_file
-        }.items())
+            'params_file': params_file,
+        }.items(),
+    )
+
     executor_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('plansys2_executor'),
-            'launch',
-            'executor_launch.py')),
+            'launch', 'executor_launch.py',
+        )),
         launch_arguments={
             'namespace': namespace,
             'params_file': params_file,
@@ -277,62 +205,44 @@ def generate_launch_description():
             'default_start_action_bt_xml_filename': start_action_bt_file,
             'default_end_action_bt_xml_filename': end_action_bt_file,
             'bt_builder_plugin': bt_builder_plugin,
-        }.items())
+        }.items(),
+    )
 
     planner_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('plansys2_planner'),
-            'launch',
-            'planner_launch.py')),
+            'launch', 'planner_launch.py',
+        )),
         launch_arguments={
             'namespace': namespace,
-            'params_file': params_file
-        }.items())
+            'params_file': params_file,
+        }.items(),
+    )
 
-   
     lifecycle_manager_cmd = Node(
         package='plansys2_lifecycle_manager',
         executable='lifecycle_manager_node',
         name='lifecycle_manager_node',
         namespace=namespace,
         output='screen',
-        parameters=[])
-
-    robot_controller_node = Node(
-        package='erl1',
-        executable='RobotController',
-        name='robot_controller',
-        output='screen',
-        parameters=[
-            controller_params,
-            {'use_sim_time': True},
-        ],
     )
 
     move_cmd = Node(
         package='erl1',
         executable='MoveTo',
+        name='move_to_node',
         namespace=namespace,
         output='screen',
-        parameters=[pddl_params, {'use_sim_time': True}],
+        parameters=[pddl_params],
     )
 
-    pick_key = Node(
+    search_marker = Node(
         package='erl1',
-        executable='PickKey',
-        name='pick_key_node',
+        executable='SearchMarker',
+        name='search_marker_node',
         namespace=namespace,
         output='screen',
-        parameters=[pddl_params, {'use_sim_time': True}],
-    )
-
-    claim_treasure = Node(
-        package='erl1',
-        executable='ClaimTreasure',
-        name='claim_treasure_node',
-        namespace=namespace,
-        output='screen',
-        parameters=[pddl_params, {'use_sim_time': True}],
+        parameters=[pddl_params],
     )
 
     read_clue = Node(
@@ -341,7 +251,25 @@ def generate_launch_description():
         name='read_clue_node',
         namespace=namespace,
         output='screen',
-        parameters=[pddl_params, {'use_sim_time': True}],
+        parameters=[pddl_params],
+    )
+
+    pick_key = Node(
+        package='erl1',
+        executable='PickKey',
+        name='pick_key_node',
+        namespace=namespace,
+        output='screen',
+        parameters=[pddl_params],
+    )
+
+    claim_treasure = Node(
+        package='erl1',
+        executable='ClaimTreasure',
+        name='claim_treasure_node',
+        namespace=namespace,
+        output='screen',
+        parameters=[pddl_params],
     )
 
     plan_and_execute = Node(
@@ -350,48 +278,51 @@ def generate_launch_description():
         name='plan_node',
         namespace=namespace,
         output='screen',
-        parameters=[pddl_params, {'use_sim_time': True}],
     )
 
-    launchDescriptionObject = LaunchDescription()
+    return LaunchDescription([
+        SetParameter(name='use_sim_time', value=True),
 
-    launchDescriptionObject.add_action(declare_model_file_cmd)
-    launchDescriptionObject.add_action(declare_problem_file_cmd)
-    launchDescriptionObject.add_action(declare_namespace_cmd)
-    launchDescriptionObject.add_action(declare_params_file_cmd)
-    launchDescriptionObject.add_action(declare_action_bt_file_cmd)
-    launchDescriptionObject.add_action(declare_start_action_bt_file_cmd)
-    launchDescriptionObject.add_action(declare_end_action_bt_file_cmd)
-    launchDescriptionObject.add_action(declare_bt_builder_plugin_cmd)
+        declare_model_file_cmd,
+        declare_problem_file_cmd,
+        declare_namespace_cmd,
+        declare_params_file_cmd,
+        declare_action_bt_file_cmd,
+        declare_start_action_bt_file_cmd,
+        declare_end_action_bt_file_cmd,
+        declare_bt_builder_plugin_cmd,
 
-    launchDescriptionObject.add_action(domain_expert_cmd)
-    launchDescriptionObject.add_action(problem_expert_cmd)
-    launchDescriptionObject.add_action(planner_cmd)
-    launchDescriptionObject.add_action(executor_cmd)
-    launchDescriptionObject.add_action(lifecycle_manager_cmd)
+        rviz_launch_arg,
+        world_arg,
+        model_arg,
+        x_arg,
+        y_arg,
+        yaw_arg,
 
-    launchDescriptionObject.add_action(rviz_launch_arg)
-    launchDescriptionObject.add_action(world_arg)
-    launchDescriptionObject.add_action(model_arg)
-    launchDescriptionObject.add_action(x_arg)
-    launchDescriptionObject.add_action(y_arg)
-    launchDescriptionObject.add_action(yaw_arg)
-    launchDescriptionObject.add_action(world_launch)
-    launchDescriptionObject.add_action(rviz_node)
-    launchDescriptionObject.add_action(spawn_urdf_node)
-    launchDescriptionObject.add_action(robot_state_publisher_node)
-    # launchDescriptionObject.add_action(joint_state_publisher_gui_node)
-    launchDescriptionObject.add_action(gz_bridge_node)
-    launchDescriptionObject.add_action(gz_image_bridge_node)
-    launchDescriptionObject.add_action(ekf_node)
+        world_launch,
+        spawn_urdf_node,
+        robot_state_publisher_node,
+        gz_bridge_node,
+        gz_image_bridge_node,
+        ekf_node,
+        rviz_node,
 
-    launchDescriptionObject.add_action(pick_key)
-    launchDescriptionObject.add_action(claim_treasure)
-    launchDescriptionObject.add_action(read_clue)
-    # launchDescriptionObject.add_action(plan_and_execute)
-    launchDescriptionObject.add_action(move_cmd)
+        localization_launch,
+        nav_launch,
+        aruco_tracker_launch,
+        oracle_node_launch,
 
-    launchDescriptionObject.add_action(nav_launch)
-    launchDescriptionObject.add_action(map_launch)
+        domain_expert_cmd,
+        problem_expert_cmd,
+        planner_cmd,
+        executor_cmd,
+        lifecycle_manager_cmd,
 
-    return launchDescriptionObject
+        move_cmd,
+        search_marker,
+        read_clue,
+        pick_key,
+        claim_treasure,
+
+        TimerAction(period=10.0, actions=[plan_and_execute]),
+    ])

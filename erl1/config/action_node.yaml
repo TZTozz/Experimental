@@ -2,9 +2,12 @@
   ros__parameters:
     rate: 2.0
 
+search_marker_node:
+  ros__parameters:
+    action_name: "search_marker"
+
 read_clue_node:
   ros__parameters:
-    marker_info_topic: "marker_info"
     action_name: "read_clue"
 
 claim_treasure_node:
@@ -15,6 +18,6 @@ pick_key_node:
   ros__parameters:
     action_name: "pick_key"
 
-move:
+move_to_node:
   ros__parameters:
     action_name: "move_to"
