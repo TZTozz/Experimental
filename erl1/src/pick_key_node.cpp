@@ -7,8 +7,9 @@ class PickKeyAction : public plansys2::ActionExecutorClient
 {
 public:
   PickKeyAction()
-  : plansys2::ActionExecutorClient("pick_key", 500ms)
+  : plansys2::ActionExecutorClient("pick_key")
   {
+    this->set_parameter(rclcpp::Parameter("rate", 2.0));
     progress_ = 0.0;
   }
 
@@ -25,7 +26,7 @@ private:
       std::cout << std::endl;
     }
 
-    std::cout << "\r\e[K" << std::flush;
+    std::cout << "\r\033[K" << std::flush;
     std::cout << "Picking key ... [" << std::min(100.0, progress_ * 100.0) << "%]  " <<
       std::flush;
   }

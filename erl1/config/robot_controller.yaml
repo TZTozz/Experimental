@@ -8,3 +8,4 @@ robot_controller:
     custom_msg_topic: marker_info
     marker_size: 0.2
     use_sim_time: true
+    rate: 2.0

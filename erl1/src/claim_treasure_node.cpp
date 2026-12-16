@@ -7,8 +7,9 @@ class ClaimTreasureAction : public plansys2::ActionExecutorClient
 {
 public:
   ClaimTreasureAction()
-  : plansys2::ActionExecutorClient("claim_treasure", 500ms)
+  : plansys2::ActionExecutorClient("claim_treasure")
   {
+    this->set_parameter(rclcpp::Parameter("rate", 2.0));
     progress_ = 0.0;
   }
 
@@ -25,7 +26,7 @@ private:
       std::cout << std::endl;
     }
 
-    std::cout << "\r\e[K" << std::flush;
+    std::cout << "\r\033[K" << std::flush;
     std::cout << "Claiming treasure ... [" << std::min(100.0, progress_ * 100.0) << "%]  " <<
       std::flush;
   }

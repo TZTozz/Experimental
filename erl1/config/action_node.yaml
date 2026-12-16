@@ -1,0 +1,14 @@
+/**:
+  ros__parameters:
+    rate: 2.0
+
+read_clue:
+  ros__parameters:
+    marker_info_topic: "marker_info"
+
+claim_treasure:
+  ros__parameters:
+
+pick_key:
+  ros__parameters:
+

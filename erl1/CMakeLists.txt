@@ -20,12 +20,13 @@ find_package(plansys2_executor REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 find_package(treasure_hunt_interfaces REQUIRED)
 
 ament_python_install_package(scripts)
 
 add_executable(VelocityNode src/velocity_node.cpp)
-add_executable(MoveTo src/move_to.cpp)
+#add_executable(MoveTo src/move_to_node.cpp)
 add_executable(ClaimTreasure src/claim_treasure_node.cpp)
 add_executable(PickKey src/pick_key_node.cpp)
 add_executable(ReadClue src/read_clue_node.cpp)
@@ -41,14 +42,14 @@ ament_target_dependencies(get_plan_and_execute
   plansys2_executor
   rclcpp_action
 )
-ament_target_dependencies(MoveTo rclcpp
-  rclcpp
-  rclcpp_action
-  plansys2_executor
-  plansys2_msgs
-  geometry_msgs
-  nav2_msgs
-)
+# ament_target_dependencies(MoveTo rclcpp
+#   rclcpp
+#   rclcpp_action
+#   plansys2_executor
+#   plansys2_msgs
+#   geometry_msgs
+#   nav2_msgs
+# )
 
 ament_target_dependencies(ClaimTreasure
   rclcpp
@@ -70,6 +71,7 @@ ament_target_dependencies(PickKey
 
 ament_target_dependencies(ReadClue
   rclcpp
+  std_msgs
   rclcpp_action
   plansys2_executor
   plansys2_msgs
@@ -92,7 +94,7 @@ install(DIRECTORY
 
 install(TARGETS
   VelocityNode
-  MoveTo
+  #MoveTo
   ClaimTreasure
   PickKey
   ReadClue

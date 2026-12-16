@@ -1,6 +1,9 @@
 #include "plansys2_executor/ActionExecutorClient.hpp"
+#include "plansys2_problem_expert/ProblemExpertClient.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "std_msgs/msg/int32.hpp"
 #include "treasure_hunt_interfaces/srv/get_clue.hpp"
+#include "plansys2_msgs/msg/node.hpp"
 
 using std::placeholders::_1;
 using GetClue = treasure_hunt_interfaces::srv::GetClue;
@@ -11,23 +14,25 @@ class ReadClueAction : public plansys2::ActionExecutorClient
 {
 public:
   ReadClueAction()
-  : plansys2::ActionExecutorClient("read_clue", 500ms)
+  : plansys2::ActionExecutorClient("read_clue")
   {
     progress_ = 0.0;
   
+    this->set_parameter(rclcpp::Parameter("rate", 2.0));
 
-  // Subscriber to marker_info
-  this->declare_parameter<std::string>("marker_info_topic", "marker_info");       //name for declaring, default name
-  std::string topic_name;
-  this->get_parameter("marker_info_topic", topic_name);
+    // Subscriber to marker_info
+    this->declare_parameter<std::string>("marker_info_topic", "marker_info");       //name for declaring, default name
+    std::string topic_name;
+    this->get_parameter("marker_info_topic", topic_name);
 
-  subscription_ = this->create_subscription<custom_msgs::msg::Box>(topic_name, 10, std::bind(&Velocity::info_callback, this, _1));
+    subscription_ = this->create_subscription<std_msgs::msg::Int32>(topic_name, 10, std::bind(&ReadClueAction::info_callback, this, std::placeholders::_1));
 
-  getclue_client_ = this->create_client<GetClue>("get_clue");
+    getclue_client_ = this->create_client<GetClue>("get_clue");
+    problem_expert = std::make_shared<plansys2::ProblemExpertClient>(shared_from_this());
   };
 
 private:
-  void do_work()
+  void do_work() 
   {
 
     if (!getclue_client_->wait_for_service(std::chrono::seconds(1))) {
@@ -69,25 +74,30 @@ private:
       std::cout << std::endl;
     }
 
-    std::cout << "\r\e[K" << std::flush;
+    std::cout << "\r\033[K" << std::flush;
     std::cout << "Reading clue ... [" << std::min(100.0, progress_ * 100.0) << "%]  " <<
       std::flush;
   }
 
   
-
-
-  void info_callback(const custom_msgs::msg::Box::SharedPtr msg){
-    RCLCPP_INFO(this->get_logger(), "Info marker: %d,\nPose: %d, %d \nDistance: %f m", msg->id, msg->cx, msg->cy, msg->d);
-    ux_ = msg->cx;
-    uy_ = msg->cy;
-    d_ = msg->d;
-    id_ = msg->id;
-
-  }
+ void info_callback(const std_msgs::msg::Int32::SharedPtr msg)
+{
+  RCLCPP_INFO(this->get_logger(), "Marker ID: %d", msg->data);
+  id_ = msg->data;
+}
 
   float progress_;
-  rclcpp::Subscription<custom_msgs::msg::Box>::SharedPtr subscription_;
+  rclcpp::Subscription<std_msgs::msg::Int32>::SharedPtr subscription_;
+  std::shared_ptr<plansys2::ProblemExpertClient> problem_expert;
+  int id_;
+  rclcpp::Client<GetClue>::SharedPtr getclue_client_;
+  bool valid_;
+  std::string location_;
+  std::string description_;
+  std::vector<std::string> clue_locations_;
+  std::string key_location_;
+  bool key_here_;
+  bool treasure_here_;  
 
 };
 
