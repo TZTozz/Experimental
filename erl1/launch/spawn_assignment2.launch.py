@@ -10,16 +10,16 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
 
-    treasure_pkg = get_package_share_directory('treasure_hunt')
-    oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
 
     # Packages
-    pkg_erl1= get_package_share_directory('erl1')
-    
-    aruco_pkg = get_package_share_directory('aruco_opencv')
-    aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
-   
+    pkg_erl1 = get_package_share_directory('erl1')
+    treasure_pkg = get_package_share_directory('treasure_hunt')
     ros2_nav = get_package_share_directory('ros2_navigation')
+    aruco_pkg = get_package_share_directory('aruco_opencv')
+    
+    aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
+    oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
+   
     
     # For Plansys2
     bringup_dir = get_package_share_directory('plansys2_bringup')
@@ -310,16 +310,15 @@ def generate_launch_description():
     )
 
     move_cmd = Node(
-        package='pkg_erl1',
+        package='erl1',
         executable='MoveTo',
-        name='move_action_node',
         namespace=namespace,
         output='screen',
         parameters=[pddl_params, {'use_sim_time': True}],
     )
 
     pick_key = Node(
-        package='pkg_erl1',
+        package='erl1',
         executable='PickKey',
         name='pick_key_node',
         namespace=namespace,
@@ -328,7 +327,7 @@ def generate_launch_description():
     )
 
     claim_treasure = Node(
-        package='pkg_erl1',
+        package='erl1',
         executable='ClaimTreasure',
         name='claim_treasure_node',
         namespace=namespace,
@@ -337,7 +336,7 @@ def generate_launch_description():
     )
 
     read_clue = Node(
-        package='pkg_erl1',
+        package='erl1',
         executable='ReadClue',
         name='read_clue_node',
         namespace=namespace,
@@ -346,7 +345,7 @@ def generate_launch_description():
     )
 
     plan_and_execute = Node(
-        package='pkg_erl1',
+        package='erl1',
         executable='get_plan_and_execute',
         name='plan_node',
         namespace=namespace,
@@ -381,13 +380,18 @@ def generate_launch_description():
     launchDescriptionObject.add_action(rviz_node)
     launchDescriptionObject.add_action(spawn_urdf_node)
     launchDescriptionObject.add_action(robot_state_publisher_node)
-    #launchDescriptionObject.add_action(joint_state_publisher_gui_node)
+    # launchDescriptionObject.add_action(joint_state_publisher_gui_node)
     launchDescriptionObject.add_action(gz_bridge_node)
     launchDescriptionObject.add_action(gz_image_bridge_node)
     launchDescriptionObject.add_action(ekf_node)
+
     launchDescriptionObject.add_action(pick_key)
     launchDescriptionObject.add_action(claim_treasure)
     launchDescriptionObject.add_action(read_clue)
-    launchDescriptionObject.add_action(plan_and_execute)
+    # launchDescriptionObject.add_action(plan_and_execute)
+    launchDescriptionObject.add_action(move_cmd)
+
+    launchDescriptionObject.add_action(nav_launch)
+    launchDescriptionObject.add_action(map_launch)
 
     return launchDescriptionObject

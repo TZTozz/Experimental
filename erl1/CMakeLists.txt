@@ -32,6 +32,7 @@ add_executable(PickKey src/pick_key_node.cpp)
 add_executable(ReadClue src/read_clue_node.cpp)
 add_executable(get_plan_and_execute src/getplan_and_execute.cpp)
 ament_target_dependencies(VelocityNode rclcpp std_msgs custom_msgs geometry_msgs)
+
 ament_target_dependencies(get_plan_and_execute
   rclcpp
   plansys2_pddl_parser
@@ -43,7 +44,7 @@ ament_target_dependencies(get_plan_and_execute
   rclcpp_action
 )
 
-ament_target_dependencies(MoveTo rclcpp
+ament_target_dependencies(MoveTo
   rclcpp
   rclcpp_action
   plansys2_executor
@@ -58,7 +59,6 @@ ament_target_dependencies(ClaimTreasure
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
-
 )
 
 ament_target_dependencies(PickKey
@@ -67,7 +67,6 @@ ament_target_dependencies(PickKey
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
-
 )
 
 ament_target_dependencies(ReadClue
@@ -77,7 +76,6 @@ ament_target_dependencies(ReadClue
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
-
 )
 
 # uncomment the following section in order to fill in

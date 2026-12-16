@@ -35,7 +35,11 @@ private:
   {
     auto args = get_arguments();
     if (args.size() < 3) {
-      RCLCPP_ERROR(get_logger(), "Not enough arguments for move action");
+      RCLCPP_ERROR(
+        get_logger(), "Not enough arguments (%zu): %s %s",
+        args.size(),
+        args.size() > 0 ? args[0].c_str() : "none",
+        args.size() > 1 ? args[1].c_str() : "none");
       finish(false, 0.0, "Insufficient arguments");
       return;
     }
@@ -43,19 +47,19 @@ private:
     std::string wp_to_navigate = args[2];
 
     double goal_x, goal_y;
-    if (wp_to_navigate == "StartingPoint") {
+    if (wp_to_navigate == "start") {
       goal_x = 0.0;
       goal_y = -2.0;
-    } else if (wp_to_navigate == "A") {
+    } else if (wp_to_navigate == "a") {
       goal_x = -6.0;
       goal_y = -6.0;
-    } else if (wp_to_navigate == "B") {
+    } else if (wp_to_navigate == "b") {
       goal_x = 6.0;
       goal_y = 6.0;
-    } else if (wp_to_navigate == "C") {
+    } else if (wp_to_navigate == "c") {
       goal_x = 6.0;
       goal_y = -6.0;
-    } else if (wp_to_navigate == "D") {
+    } else if (wp_to_navigate == "d") {
       goal_x = -6.0;
       goal_y = 6.0;
     } else {
@@ -85,7 +89,7 @@ private:
         {
           if (result.code != rclcpp_action::ResultCode::SUCCEEDED) {
             RCLCPP_ERROR(get_logger(), "Navigation failed: %s", wp_to_navigate.c_str());
-            finish(true, 1.0, "Move failed");
+            finish(false, 1.0, "Move failed");
           }
         };
 
@@ -96,6 +100,7 @@ private:
       start_y_ = current_y_;
     }
 
+    // Feedback
     double total_dist = std::hypot(goal_x - start_x_, goal_y - start_y_);
     double rem_dist   = std::hypot(goal_x - current_x_, goal_y - current_y_);
     progress_ = total_dist > 0.0 ? 1.0 - std::min(rem_dist / total_dist, 1.0) : 1.0;
@@ -107,7 +112,7 @@ private:
       progress_ = 1.0;
       send_feedback(progress_, "Moving to " + wp_to_navigate);
       RCLCPP_INFO(get_logger(), "Reached waypoint: %s", wp_to_navigate.c_str());
-      finish(true, 1.0, "Move completed");
+      finish(true, 1.0, "Move completed");    // End of the action
     }
 
     rclcpp::spin_some(nav2_node_);

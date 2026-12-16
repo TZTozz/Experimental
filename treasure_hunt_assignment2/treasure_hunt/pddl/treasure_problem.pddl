@@ -1,19 +1,20 @@
-(define (problem treasure_hunt_1))
+(define (problem treasure_hunt_1)
 
-(:domain treasure_hunt)
+    (:domain treasure_hunt)
 
-(:objects 
-    robot1 - rosbot
-    start a b c d - location
+    (:objects 
+        rosbot - robot
+        start a b c d - location
 
-)
+    )
 
-(:init 
-    (robot_at rosbot start)
-    (robot_free rosbot)    
-    (target a)
-)
+    (:init 
+        (robot_at rosbot start)
+        (robot_free rosbot)    
+        (target a)
+    )
 
-( :goal
-	(treasure_found)
+    ( :goal
+        (treasure_found)
+    )
 )

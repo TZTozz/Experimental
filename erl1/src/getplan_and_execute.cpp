@@ -55,19 +55,19 @@ public:
   void plan()
   {
 
-          auto domain = domain_expert_->getDomain();
-          auto problem = problem_expert_->getProblem();
-          auto plan = planner_client_->getPlan(domain, problem);
+    auto domain = domain_expert_->getDomain();
+    auto problem = problem_expert_->getProblem();
+    auto plan = planner_client_->getPlan(domain, problem);
 
-          if (!plan.has_value()) {
-            std::cout << "Could not find plan to reach goal " <<
-              parser::pddl::toString(problem_expert_->getGoal()) << std::endl;
-          }
+    if (!plan.has_value()) {
+    std::cout << "Could not find plan to reach goal " <<
+        parser::pddl::toString(problem_expert_->getGoal()) << std::endl;
+    }
 
-          else{
-          std::cout << plan.value() << std::endl;
-          executor_client_->start_plan_execution(plan.value());
-        }
+    else{
+        std::cout << plan.value() << std::endl;
+        executor_client_->start_plan_execution(plan.value());
+    }
       
 
   }
