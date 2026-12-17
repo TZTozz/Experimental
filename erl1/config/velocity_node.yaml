@@ -1,7 +1,47 @@
-velocity_node:
+/**:
   ros__parameters:
-    marker_info_topic: marker_info
-    velocity_topic: velocity_info
-    feedback_topic: target_reached
+    rate: 2.0
+    detected_marker_topic: "/detected_marker_id"
+    get_clue_service: "/get_clue"
+    marker_wait_timeout_sec: 5.0
+
+search_marker_node:
+  ros__parameters:
+    action_name: "search_marker"
+    rate: 5.0
+    aruco_topic: "/aruco_detections"
+    cmd_vel_topic: "/cmd_vel"
+    camera_info_topic: "/camera/camera_info"
+    image_topic: "/camera/image"
+    marker_image_topic: "/marker_image"
     marker_size: 0.2
-    focal_lenght: 381.3611602783203
+    required_consecutive: 5
+    required_centered: 3
+    center_tolerance: 0.04
+    kp_angular: 1.2
+    max_center_vel: 0.35
+    min_center_vel: 0.08
+    search_vel: 0.4
+    lost_timeout_sec: 1.5
+    overlay_timeout_sec: 0.5
+    max_detection_distance: 7.5
+
+read_clue_node:
+  ros__parameters:
+    action_name: "read_clue"
+
+pick_key_node:
+  ros__parameters:
+    action_name: "pick_key"
+    progress_step: 0.2
+
+claim_treasure_node:
+  ros__parameters:
+    action_name: "claim_treasure"
+    progress_step: 0.2
+
+move_to_node:
+  ros__parameters:
+    action_name: "move_to"
+    nav2_action_name: "navigate_to_pose"
+    goal_frame_id: "map"

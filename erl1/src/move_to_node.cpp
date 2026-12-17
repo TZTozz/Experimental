@@ -6,6 +6,7 @@
 #include "lifecycle_msgs/msg/transition.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -20,19 +21,25 @@ class MoveAction : public plansys2::ActionExecutorClient
 public:
   MoveAction()
   : plansys2::ActionExecutorClient("move_to"),
-    progress_(0.0),
+    progress_(0.0f),
     goal_sent_(false),
     nav_finished_(false),
     nav_succeeded_(false),
     initial_dist_(-1.0)
   {
-    nav2_client_ = rclcpp_action::create_client<NavigateToPose>(this, "navigate_to_pose");
+    this->declare_parameter<std::string>("nav2_action_name", "navigate_to_pose");
+    this->declare_parameter<std::string>("goal_frame_id", "map");
+
+    const std::string nav2_action = this->get_parameter("nav2_action_name").as_string();
+    goal_frame_id_ = this->get_parameter("goal_frame_id").as_string();
+
+    nav2_client_ = rclcpp_action::create_client<NavigateToPose>(this, nav2_action);
   }
 
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
   on_activate(const rclcpp_lifecycle::State & previous_state) override
   {
-    progress_ = 0.0;
+    progress_ = 0.0f;
     goal_sent_ = false;
     nav_finished_ = false;
     nav_succeeded_ = false;
@@ -41,6 +48,14 @@ public:
   }
 
 private:
+  static std::string normalize_loc(std::string s)
+  {
+    std::transform(
+      s.begin(), s.end(), s.begin(),
+      [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+  }
+
   void do_work() override
   {
     auto args = get_arguments();
@@ -50,7 +65,7 @@ private:
       return;
     }
 
-    std::string wp_to_navigate = args[2];
+    std::string wp_to_navigate = normalize_loc(args[2]);
     double goal_x = 0.0, goal_y = 0.0;
 
     if (wp_to_navigate == "start") {
@@ -75,13 +90,14 @@ private:
     }
 
     if (!goal_sent_) {
-      if (!nav2_client_->wait_for_action_server(1s)) {
-        RCLCPP_WARN(get_logger(), "NavigateToPose server not ready");
+      if (!nav2_client_->wait_for_action_server(0s)) {
+        RCLCPP_WARN_THROTTLE(
+          get_logger(), *get_clock(), 2000, "NavigateToPose server not ready");
         return;
       }
 
       geometry_msgs::msg::PoseStamped goal_pose;
-      goal_pose.header.frame_id = "map";
+      goal_pose.header.frame_id = goal_frame_id_;
       goal_pose.header.stamp = this->now();
       goal_pose.pose.position.x = goal_x;
       goal_pose.pose.position.y = goal_y;
@@ -101,7 +117,7 @@ private:
             initial_dist_ = rem;
           }
           if (initial_dist_ > 0.0) {
-            progress_ = std::clamp(1.0 - (rem / initial_dist_), 0.0, 0.99);
+            progress_ = static_cast<float>(std::clamp(1.0 - (rem / initial_dist_), 0.0, 0.99));
           }
           send_feedback(progress_, "Moving to " + wp_to_navigate);
         };
@@ -136,6 +152,7 @@ private:
   bool nav_finished_;
   bool nav_succeeded_;
   double initial_dist_;
+  std::string goal_frame_id_;
 
   rclcpp_action::Client<NavigateToPose>::SharedPtr nav2_client_;
 };
@@ -145,7 +162,9 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   auto node = std::make_shared<MoveAction>();
 
-  node->set_parameter(rclcpp::Parameter("action_name", "move_to"));
+  if (node->get_parameter("action_name").as_string().empty()) {
+    node->set_parameter(rclcpp::Parameter("action_name", "move_to"));
+  }
   node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
 
   rclcpp::spin(node->get_node_base_interface());

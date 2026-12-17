@@ -23,6 +23,8 @@ find_package(plansys2_domain_expert REQUIRED)
 find_package(plansys2_planner REQUIRED)
 find_package(plansys2_problem_expert REQUIRED)
 find_package(plansys2_executor REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(treasure_hunt_interfaces REQUIRED)
 
 ament_python_install_package(scripts)
 
@@ -59,6 +61,8 @@ ament_target_dependencies(ClaimTreasure
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
+  std_msgs
+  treasure_hunt_interfaces
 )
 
 ament_target_dependencies(PickKey
@@ -66,6 +70,8 @@ ament_target_dependencies(PickKey
   rclcpp_action
   plansys2_executor
   plansys2_msgs
+  treasure_hunt_interfaces
+  std_msgs
   treasure_hunt_interfaces
 )
 
@@ -75,6 +81,8 @@ ament_target_dependencies(ReadClue
   aruco_opencv_msgs
   plansys2_executor
   plansys2_msgs
+  treasure_hunt_interfaces
+  std_msgs
   treasure_hunt_interfaces
 )
 

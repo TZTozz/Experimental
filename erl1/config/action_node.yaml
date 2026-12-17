@@ -5,6 +5,7 @@
 search_marker_node:
   ros__parameters:
     action_name: "search_marker"
+    hint_timeout_sec: 8.0
 
 read_clue_node:
   ros__parameters:
