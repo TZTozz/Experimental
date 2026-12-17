@@ -19,6 +19,7 @@ def generate_launch_description():
     
     aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
     oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
+    oracle_launch = os.path.join(treasure_pkg, 'launch', 'oracle.launch.py')
    
     
     # For Plansys2
@@ -344,6 +345,15 @@ def generate_launch_description():
         parameters=[pddl_params, {'use_sim_time': True}],
     )
 
+    search_marker = Node(
+    package='erl1',
+    executable='SearchMarker',
+    name='search_marker_node',
+    namespace=namespace,
+    output='screen',
+    parameters=[pddl_params, {'use_sim_time': True}],
+    )
+
     plan_and_execute = Node(
         package='erl1',
         executable='get_plan_and_execute',
@@ -353,6 +363,23 @@ def generate_launch_description():
         parameters=[pddl_params, {'use_sim_time': True}],
     )
 
+    oracle_cmd = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(oracle_launch)
+    )
+
+    aruco_tracker_node = Node(
+        package='aruco_opencv',
+        executable='aruco_tracker_autostart',
+        name='aruco_tracker',
+        output='screen',
+        parameters=[aruco_launch, {'use_sim_time': True}],
+        remappings=[
+            ('image', '/camera/image'),
+            ('camera_info', '/camera/camera_info'),
+        ]
+    )
+
+    # launchDescriptionObject.add_action(robot_controller_node)  # scommenta se MoveTo lo usa
     launchDescriptionObject = LaunchDescription()
 
     launchDescriptionObject.add_action(declare_model_file_cmd)
@@ -388,10 +415,14 @@ def generate_launch_description():
     launchDescriptionObject.add_action(pick_key)
     launchDescriptionObject.add_action(claim_treasure)
     launchDescriptionObject.add_action(read_clue)
-    # launchDescriptionObject.add_action(plan_and_execute)
+    launchDescriptionObject.add_action(search_marker)
+    launchDescriptionObject.add_action(plan_and_execute)
     launchDescriptionObject.add_action(move_cmd)
 
     launchDescriptionObject.add_action(nav_launch)
     launchDescriptionObject.add_action(map_launch)
+
+    launchDescriptionObject.add_action(oracle_cmd)
+    launchDescriptionObject.add_action(aruco_tracker_node)
 
     return launchDescriptionObject

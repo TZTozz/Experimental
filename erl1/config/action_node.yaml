@@ -18,3 +18,8 @@ pick_key_node:
 move:
   ros__parameters:
     action_name: "move_to"
+
+search_marker_node:
+  ros__parameters:
+    action_name: "search_marker"
+    rate: 10.0

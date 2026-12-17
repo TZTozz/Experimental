@@ -22,6 +22,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(treasure_hunt_interfaces REQUIRED)
+find_package(aruco_opencv_msgs REQUIRED)
 
 ament_python_install_package(scripts)
 
@@ -31,6 +32,7 @@ add_executable(ClaimTreasure src/claim_treasure_node.cpp)
 add_executable(PickKey src/pick_key_node.cpp)
 add_executable(ReadClue src/read_clue_node.cpp)
 add_executable(get_plan_and_execute src/getplan_and_execute.cpp)
+add_executable(SearchMarker src/search_marker_node.cpp)
 ament_target_dependencies(VelocityNode rclcpp std_msgs custom_msgs geometry_msgs)
 
 ament_target_dependencies(get_plan_and_execute
@@ -71,12 +73,22 @@ ament_target_dependencies(PickKey
 
 ament_target_dependencies(ReadClue
   rclcpp
-  std_msgs
   rclcpp_action
   plansys2_executor
   plansys2_msgs
   treasure_hunt_interfaces
+  aruco_opencv_msgs
+  ament_index_cpp
 )
+
+ament_target_dependencies(SearchMarker
+  rclcpp
+  plansys2_executor
+  geometry_msgs
+  aruco_opencv_msgs
+  ament_index_cpp
+)
+target_link_libraries(SearchMarker "-Wl,--no-as-needed" ament_index_cpp::ament_index_cpp "-Wl,--as-needed")
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -98,6 +110,7 @@ install(TARGETS
   PickKey
   ReadClue
   get_plan_and_execute
+  SearchMarker
   DESTINATION lib/${PROJECT_NAME}
 )
 

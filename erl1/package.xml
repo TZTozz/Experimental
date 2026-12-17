@@ -23,6 +23,8 @@
   <exec_depend>plansys2_lifecycle_manager</exec_depend>
   <exec_depend>ament_index_cpp</exec_depend>
   <exec_depend>treasure_hunt_interfaces</exec_depend>
+  <exec_depend>aruco_opencv_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
   <member_of_group>rosidl_interface_packages</member_of_group>
 
   <buildtool_depend>ament_cmake_python</buildtool_depend>

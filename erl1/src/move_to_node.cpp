@@ -30,6 +30,16 @@ public:
     );
   }
 
+  rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
+  on_activate(const rclcpp_lifecycle::State & previous_state) override
+  {
+    goal_sent_ = false;
+    nav_finished_ = false;
+    nav_succeeded_ = false;
+    progress_ = 0.0;
+    return ActionExecutorClient::on_activate(previous_state);
+  }
+
 private:
   void do_work() override
   {
@@ -67,6 +77,8 @@ private:
       finish(false, 0.0, "Unknown waypoint");
       return;
     }
+    // SLAM map starts at the spawn point (0, -2)
+    goal_y += 2.0;
 
     if (!goal_sent_) {
       if (!nav2_client_->wait_for_action_server(1s)) {
@@ -87,9 +99,12 @@ private:
       send_goal_options.result_callback =
         [this, wp_to_navigate](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult & result)
         {
-          if (result.code != rclcpp_action::ResultCode::SUCCEEDED) {
+          nav_finished_ = true;
+          if (result.code == rclcpp_action::ResultCode::SUCCEEDED) {
+            nav_succeeded_ = true;
+          } else {
+            nav_succeeded_ = false;
             RCLCPP_ERROR(get_logger(), "Navigation failed: %s", wp_to_navigate.c_str());
-            finish(false, 1.0, "Move failed");
           }
         };
 
@@ -100,6 +115,21 @@ private:
       start_y_ = current_y_;
     }
 
+    rclcpp::spin_some(nav2_node_);
+
+    if (nav_finished_) {
+      goal_sent_ = false;
+      if (nav_succeeded_) {
+        progress_ = 1.0;
+        send_feedback(progress_, "Reached " + wp_to_navigate);
+        RCLCPP_INFO(get_logger(), "Reached waypoint: %s", wp_to_navigate.c_str());
+        finish(true, 1.0, "Move completed");
+      } else {
+        finish(false, progress_, "Move failed");
+      }
+      return;
+    }
+
     // Feedback
     double total_dist = std::hypot(goal_x - start_x_, goal_y - start_y_);
     double rem_dist   = std::hypot(goal_x - current_x_, goal_y - current_y_);
@@ -108,14 +138,12 @@ private:
     send_feedback(progress_, "Moving to " + wp_to_navigate);
 
     if (rem_dist < 0.6) {
-      goal_sent_= false;
+      goal_sent_ = false;
       progress_ = 1.0;
       send_feedback(progress_, "Moving to " + wp_to_navigate);
       RCLCPP_INFO(get_logger(), "Reached waypoint: %s", wp_to_navigate.c_str());
       finish(true, 1.0, "Move completed");    // End of the action
     }
-
-    rclcpp::spin_some(nav2_node_);
   }
 
   void odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
@@ -126,6 +154,8 @@ private:
 
   float progress_;
   bool goal_sent_;
+  bool nav_finished_ = false;
+  bool nav_succeeded_ = false;
   double start_x_ = 0.0, start_y_ = 0.0;
   double current_x_ = 0.0, current_y_ = 0.0;
 
@@ -139,9 +169,9 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   auto node = std::make_shared<MoveAction>();
 
-  node->set_parameter(rclcpp::Parameter("action_name", "move"));
+  node->set_parameter(rclcpp::Parameter("action_name", "move_to"));
   node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
-  node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);
+  // node->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);  //Active from Plan2sys
 
   rclcpp::spin(node->get_node_base_interface());
 
