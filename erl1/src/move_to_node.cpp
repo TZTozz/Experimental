@@ -9,6 +9,7 @@
 #include <chrono>
 #include <string>
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 
 using namespace std::chrono_literals;
@@ -33,11 +34,24 @@ public:
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
   on_activate(const rclcpp_lifecycle::State & previous_state) override
   {
+    ++goal_seq_;
     goal_sent_ = false;
     nav_finished_ = false;
     nav_succeeded_ = false;
     progress_ = 0.0;
     return ActionExecutorClient::on_activate(previous_state);
+  }
+
+  rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
+  // called when move_to ends, fails or is cancelled
+  on_deactivate(const rclcpp_lifecycle::State & previous_state) override
+  {
+    ++goal_seq_;
+    if (nav2_client_->action_server_is_ready()) {
+      nav2_client_->async_cancel_all_goals();
+    }
+    goal_sent_ = false;
+    return ActionExecutorClient::on_deactivate(previous_state);
   }
 
 private:
@@ -95,10 +109,14 @@ private:
       auto goal_msg = nav2_msgs::action::NavigateToPose::Goal();
       goal_msg.pose = goal_pose;
 
+      uint64_t seq = ++goal_seq_;  // <-- save ticket number for this specific goal
       rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions send_goal_options;
       send_goal_options.result_callback =
-        [this, wp_to_navigate](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult & result)
+        [this, wp_to_navigate, seq](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult & result)
         {
+          if (seq != goal_seq_) {
+            return;  // <-- drop stale callback from an earlier waypoint
+          }
           nav_finished_ = true;
           if (result.code == rclcpp_action::ResultCode::SUCCEEDED) {
             nav_succeeded_ = true;
@@ -107,6 +125,7 @@ private:
             RCLCPP_ERROR(get_logger(), "Navigation failed: %s", wp_to_navigate.c_str());
           }
         };
+
 
       send_goal_options.goal_response_callback =
       [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::SharedPtr & handle)
@@ -147,6 +166,10 @@ private:
     send_feedback(progress_, "Moving to " + wp_to_navigate);
 
     if (rem_dist < 0.6) {
+       ++goal_seq_;
+      if (nav2_client_->action_server_is_ready()) {
+        nav2_client_->async_cancel_all_goals();
+      }
       goal_sent_ = false;
       progress_ = 1.0;
       send_feedback(progress_, "Moving to " + wp_to_navigate);
@@ -165,6 +188,7 @@ private:
   bool goal_sent_;
   bool nav_finished_ = false;
   bool nav_succeeded_ = false;
+  uint64_t goal_seq_ = 0;
   double start_x_ = 0.0, start_y_ = 0.0;
   double current_x_ = 0.0, current_y_ = 0.0;
 

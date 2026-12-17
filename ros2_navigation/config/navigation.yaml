@@ -232,6 +232,7 @@ local_costmap:
 global_costmap:
   global_costmap:
     ros__parameters:
+      rolling_window: true
       width: 50
       height: 50
       update_frequency: 1.0
