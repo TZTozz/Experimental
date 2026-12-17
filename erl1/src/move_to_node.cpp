@@ -108,6 +108,15 @@ private:
           }
         };
 
+      send_goal_options.goal_response_callback =
+      [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::SharedPtr & handle)
+      {
+        if (!handle) {
+          RCLCPP_WARN(get_logger(), "Goal rejected, retrying");
+          goal_sent_ = false;   // send it again on the next cycle
+        }
+      };
+
       nav2_client_->async_send_goal(goal_msg, send_goal_options);
       goal_sent_ = true;
 

@@ -8,7 +8,16 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
+#include <chrono>
+#include <iostream>
+#include <map>
+#include <memory>
 #include <ostream>
+#include <set>
+#include <string>
+#include <thread>
+
+using namespace std::chrono_literals;
 
 std::ostream& operator<<(std::ostream& os, const plansys2_msgs::msg::Plan & plan)
 {
@@ -19,6 +28,8 @@ std::ostream& operator<<(std::ostream& os, const plansys2_msgs::msg::Plan & plan
            << "  Time: " << item.time << "\n";
     }
     return os;
+
+    
 }
 
 // ROS HUMBBLE
@@ -40,6 +51,7 @@ public:
 
   void init()
   {
+
     domain_expert_ = std::make_shared<plansys2::DomainExpertClient>(shared_from_this());
     planner_client_ = std::make_shared<plansys2::PlannerClient>(shared_from_this());
     problem_expert_ = std::make_shared<plansys2::ProblemExpertClient>(shared_from_this());
@@ -51,6 +63,7 @@ public:
 
     
   }
+
 
 void plan()
 {
@@ -80,6 +93,7 @@ void plan()
       return;  // done
     }
 
+    RCLCPP_INFO(this->get_logger(), "restating goal");
     // 2. unread = { l | (target l) and not (clue_read l) }
     std::set<std::string> unread, read;
     for (const auto & pred : problem_expert_->getPredicates()) {
@@ -152,18 +166,18 @@ void action_feedback_callback(const plansys2_msgs::msg::ActionExecutionInfo::Sha
     std::cout << std::endl;
   }
 
-    bool all_done = true;
-    for (auto & a : action_completion_map_) {
-        if (a.second < 1.0) {
-            all_done = false;
-            break;
-        }
-    }
+    // bool all_done = true;
+    // for (auto & a : action_completion_map_) {
+    //     if (a.second < 1.0) {
+    //         all_done = false;
+    //         break;
+    //     }
+    // }
 
-    if (all_done) {
-        std::cout << "Everything done!!" << std::endl;
-        rclcpp::shutdown();
-    }
+    // if (all_done) {
+    //     std::cout << "Everything done!!" << std::endl;
+    //     rclcpp::shutdown();
+    // }
 }
   std::shared_ptr<plansys2::DomainExpertClient> domain_expert_;
   std::shared_ptr<plansys2::PlannerClient> planner_client_;
@@ -171,6 +185,7 @@ void action_feedback_callback(const plansys2_msgs::msg::ActionExecutionInfo::Sha
   std::shared_ptr<plansys2::ExecutorClient> executor_client_;
   rclcpp::Subscription<plansys2_msgs::msg::ActionExecutionInfo>::SharedPtr action_feedback_sub_;
   std::map<std::string, float> action_completion_map_;
+  rclcpp::TimerBase::SharedPtr timer_;
 };
 
 int main(int argc, char ** argv)
@@ -178,6 +193,7 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   auto node = std::make_shared<Controller>();
   node->init();
+  std::this_thread::sleep_for(std::chrono::seconds(5));
   node->plan();
   rclcpp::spin(node);
   rclcpp::shutdown();

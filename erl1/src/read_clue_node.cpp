@@ -82,11 +82,13 @@ class ReadClueAction : public plansys2::ActionExecutorClient
             // check key existence
             if (!response->key_location.empty()) {
               problem_expert->addPredicate(plansys2::Predicate("(key_at " + to_lower(response->key_location) + ")"));
+              problem_expert->addPredicate(plansys2::Predicate("(target " + to_lower(response->key_location) + ")"));
             }
 
             // check treasure
             if (!response->treasure_location.empty()) {
               problem_expert->addPredicate(plansys2::Predicate("(treasure_at " + to_lower(response->treasure_location) + ")"));
+              problem_expert->addPredicate(plansys2::Predicate("(target " + to_lower(response->treasure_location) + ")"));
             }
 
             finish(true, 1.0, "ReadClue completed");

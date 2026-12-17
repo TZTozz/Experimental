@@ -89,7 +89,9 @@ class RobotController(Node):
             self.z_depth = 0.0
             return
 
-        self.has_marker = True     
+        self.has_marker = True    
+        self.first_marker = self.marker_info.markers[0]
+        self.marker_id = self.first_marker.marker_id 
 
         # 3d position of the marker in camera frame               
         self.x = self.first_marker.pose.position.x
@@ -103,11 +105,13 @@ class RobotController(Node):
         self.y_px = self.k_matrix[1,1]*self.y/self.z + self.k_matrix[1,2]
         self.radius = (self.marker_size*sqrt(2)/2)*self.k_matrix[0,0]/self.z
         self.z_depth = self.z
-    
-        # Info needed for velocity nodes 
-        self.publisher_msg.data = int(self.marker_id)
 
-        self.publisher_msg.publish(self.publisher_msg)
+        id_msg = Int32()
+        id_msg.data = int(self.marker_id)    
+        # Info needed for velocity nodes 
+        self.publisher_msg.publish(id_msg)
+
+        #self.publisher_msg.publish(self.publisher_msg)
         # self.get_logger().info(f'Published custom message')
             
 

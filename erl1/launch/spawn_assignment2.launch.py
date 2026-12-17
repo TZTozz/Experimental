@@ -1,6 +1,9 @@
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+# OLD:
+# from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+# NEW: added TimerAction to stage startup order
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Command
@@ -16,11 +19,11 @@ def generate_launch_description():
     treasure_pkg = get_package_share_directory('treasure_hunt')
     ros2_nav = get_package_share_directory('ros2_navigation')
     aruco_pkg = get_package_share_directory('aruco_opencv')
-    
+
     aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
     oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
-   
-    
+
+
     # For Plansys2
     bringup_dir = get_package_share_directory('plansys2_bringup')
     print ("bringup_dir:", bringup_dir)
@@ -36,11 +39,12 @@ def generate_launch_description():
 
     # Config files
     controller_params = os.path.join(pkg_erl1, 'config', 'robot_controller.yaml')
-    velocity_params = os.path.join(pkg_erl1, 'config', 'velocity_node.yaml')
-    treasure_params = os.path.join(pkg_erl1, 'config', 'treasure_finder.yaml')
+    # UNUSED in this launch file (commented out instead of deleted):
+    # velocity_params = os.path.join(pkg_erl1, 'config', 'velocity_node.yaml')
+    # treasure_params = os.path.join(pkg_erl1, 'config', 'treasure_finder.yaml')
     pddl_params = os.path.join(pkg_erl1, 'config', 'action_node.yaml')
 
-    
+
 
     gazebo_models_path, ignore_last_dir = os.path.split(pkg_erl1)
     # lets Gazebo find package://erl1/... (e.g. the meshes)
@@ -82,16 +86,36 @@ def generate_launch_description():
         }.items()
     )
 
+    # OLD (did not pass use_sim_time):
+    # nav_launch = IncludeLaunchDescription(
+    #     PythonLaunchDescriptionSource(
+    #         os.path.join(ros2_nav, 'launch', 'navigation.launch.py'),
+    #     )
+    # )
+    # NEW: explicitly pass use_sim_time (used if navigation.launch.py declares it)
     nav_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(ros2_nav, 'launch', 'navigation.launch.py'),
-        )
+        ),
+        launch_arguments={
+            'use_sim_time': 'true',
+        }.items()
     )
 
+    # OLD (did not pass use_sim_time):
+    # map_launch = IncludeLaunchDescription(
+    #     PythonLaunchDescriptionSource(
+    #         os.path.join(ros2_nav, 'launch', 'mapping.launch.py'),
+    #     )
+    # )
+    # NEW: explicitly pass use_sim_time (used if mapping.launch.py declares it)
     map_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(ros2_nav, 'launch', 'mapping.launch.py'),
-        )
+        ),
+        launch_arguments={
+            'use_sim_time': 'true',
+        }.items()
     )
 
     # Launch rviz
@@ -136,11 +160,12 @@ def generate_launch_description():
         ]
     )
 
-    joint_state_publisher_gui_node = Node(
-        package='joint_state_publisher_gui',
-        executable='joint_state_publisher_gui',
-        parameters=[{'use_sim_time': True}],
-    )
+    # UNUSED in this launch file (already commented out in add_action below):
+    # joint_state_publisher_gui_node = Node(
+    #     package='joint_state_publisher_gui',
+    #     executable='joint_state_publisher_gui',
+    #     parameters=[{'use_sim_time': True}],
+    # )
 
     gz_image_bridge_node = Node(
         package="ros_gz_image",
@@ -200,10 +225,10 @@ def generate_launch_description():
     )
 
     declare_problem_file_cmd = DeclareLaunchArgument(
-        'problem_file', 
+        'problem_file',
         default_value=os.path.join(treasure_pkg, "pddl", "treasure_problem.pddl"),
         description='PDDL Problem file')
-        
+
     declare_namespace_cmd = DeclareLaunchArgument(
         'namespace',
         default_value='',
@@ -214,7 +239,7 @@ def generate_launch_description():
         default_value=os.path.join(
             bringup_dir, 'params', 'plansys2_params.yaml'),
         description='Full path to the ROS2 parameters file to use for all launched nodes')
-        
+
     declare_action_bt_file_cmd = DeclareLaunchArgument(
         'action_bt_file',
         default_value=os.path.join(
@@ -252,8 +277,8 @@ def generate_launch_description():
             'namespace': namespace,
             'params_file': params_file
         }.items())
-        
-        
+
+
     problem_expert_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('plansys2_problem_expert'),
@@ -289,7 +314,7 @@ def generate_launch_description():
             'params_file': params_file
         }.items())
 
-   
+
     lifecycle_manager_cmd = Node(
         package='plansys2_lifecycle_manager',
         executable='lifecycle_manager_node',
@@ -345,12 +370,12 @@ def generate_launch_description():
     )
 
     search_marker = Node(
-    package='erl1',
-    executable='SearchMarker',
-    name='search_marker_node',
-    namespace=namespace,
-    output='screen',
-    parameters=[pddl_params, {'use_sim_time': True}],
+        package='erl1',
+        executable='SearchMarker',
+        name='search_marker_node',
+        namespace=namespace,
+        output='screen',
+        parameters=[pddl_params, {'use_sim_time': True}],
     )
 
     plan_and_execute = Node(
@@ -378,8 +403,51 @@ def generate_launch_description():
         ]
     )
 
+    # ------------------------------------------------------------------
+    # NEW: Staged startup using TimerAction so dependencies come up first
+    # ------------------------------------------------------------------
+    # Stage 1 (t=3s): spawn robot AFTER world_launch & robot_state_publisher
+    delayed_spawn = TimerAction(
+        period=3.0,
+        actions=[
+            spawn_urdf_node,
+            robot_controller_node,
+            ekf_node,
+        ],
+    )
+
+    # Stage 2 (t=6s): start mapping AFTER spawn & ekf_node so /scan and odom->link_chassis exist
+    delayed_mapping = TimerAction(
+        period=6.0,
+        actions=[
+            map_launch,
+        ],
+    )
+
+    # Stage 3 (t=12s): start Nav2 & PlanSys2 action nodes AFTER mapping creates the map frame
+    delayed_nav = TimerAction(
+        period=12.0,
+        actions=[
+            nav_launch,
+            move_cmd,
+            pick_key,
+            claim_treasure,
+            read_clue,
+            search_marker,
+        ],
+    )
+
+    # Stage 4 (t=18s): start planning/execution AFTER Nav2 & action nodes are up
+    delayed_plan = TimerAction(
+        period=18.0,
+        actions=[
+            plan_and_execute,
+        ],
+    )
+
     launchDescriptionObject = LaunchDescription()
 
+    # Stage 0 (t=0s): launch arguments & PlanSys2 core
     launchDescriptionObject.add_action(declare_model_file_cmd)
     launchDescriptionObject.add_action(declare_problem_file_cmd)
     launchDescriptionObject.add_action(declare_namespace_cmd)
@@ -401,27 +469,42 @@ def generate_launch_description():
     launchDescriptionObject.add_action(x_arg)
     launchDescriptionObject.add_action(y_arg)
     launchDescriptionObject.add_action(yaw_arg)
+
+    # Stage 0 (t=0s): Gazebo world, robot_state_publisher (BEFORE spawn), bridges, RViz
     launchDescriptionObject.add_action(world_launch)
     launchDescriptionObject.add_action(rviz_node)
-    launchDescriptionObject.add_action(spawn_urdf_node)
     launchDescriptionObject.add_action(robot_state_publisher_node)
-    launchDescriptionObject.add_action(robot_controller_node)
+    # MOVED to delayed_spawn (t=3.0s) so it runs after world_launch and robot_state_publisher_node:
+    # launchDescriptionObject.add_action(spawn_urdf_node)
+    # launchDescriptionObject.add_action(robot_controller_node)
     # launchDescriptionObject.add_action(joint_state_publisher_gui_node)
     launchDescriptionObject.add_action(gz_bridge_node)
     launchDescriptionObject.add_action(gz_image_bridge_node)
-    launchDescriptionObject.add_action(ekf_node)
+    # MOVED to delayed_spawn (t=3.0s):
+    # launchDescriptionObject.add_action(ekf_node)
 
-    launchDescriptionObject.add_action(pick_key)
-    launchDescriptionObject.add_action(claim_treasure)
-    launchDescriptionObject.add_action(read_clue)
-    launchDescriptionObject.add_action(search_marker)
-    launchDescriptionObject.add_action(plan_and_execute)
-    launchDescriptionObject.add_action(move_cmd)
+    # MOVED to delayed_nav (t=12.0s):
+    # launchDescriptionObject.add_action(pick_key)
+    # launchDescriptionObject.add_action(claim_treasure)
+    # launchDescriptionObject.add_action(read_clue)
+    # launchDescriptionObject.add_action(search_marker)
+    # MOVED to delayed_plan (t=18.0s):
+    # launchDescriptionObject.add_action(plan_and_execute)
+    # MOVED to delayed_nav (t=12.0s):
+    # launchDescriptionObject.add_action(move_cmd)
 
-    launchDescriptionObject.add_action(nav_launch)
-    launchDescriptionObject.add_action(map_launch)
+    # MOVED to delayed_nav (t=12.0s) so it starts AFTER map_launch:
+    # launchDescriptionObject.add_action(nav_launch)
+    # MOVED to delayed_mapping (t=6.0s) so it starts BEFORE nav_launch:
+    # launchDescriptionObject.add_action(map_launch)
 
     launchDescriptionObject.add_action(oracle_cmd)
     launchDescriptionObject.add_action(aruco_tracker_node)
+
+    # NEW: add staged TimerActions
+    launchDescriptionObject.add_action(delayed_spawn)
+    launchDescriptionObject.add_action(delayed_mapping)
+    launchDescriptionObject.add_action(delayed_nav)
+    launchDescriptionObject.add_action(delayed_plan)
 
     return launchDescriptionObject
