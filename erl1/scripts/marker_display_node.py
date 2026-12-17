@@ -146,7 +146,7 @@ class RobotController(Node):
             
         # Publish the message continuosly 
         self.publisher_marker.publish(out_msg)
-        self.get_logger().info(f'Reached Target and drawn circle')
+        #self.get_logger().info(f'Reached Target and drawn circle')
         
 
     
