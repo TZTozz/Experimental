@@ -19,7 +19,6 @@ def generate_launch_description():
     
     aruco_launch = os.path.join(aruco_pkg,'config', 'aruco_tracker.yaml')
     oracle_launch = os.path.join(treasure_pkg,'launch', 'oracle.launch.py')
-    oracle_launch = os.path.join(treasure_pkg, 'launch', 'oracle.launch.py')
    
     
     # For Plansys2
@@ -379,7 +378,6 @@ def generate_launch_description():
         ]
     )
 
-    # launchDescriptionObject.add_action(robot_controller_node)  # scommenta se MoveTo lo usa
     launchDescriptionObject = LaunchDescription()
 
     launchDescriptionObject.add_action(declare_model_file_cmd)
@@ -407,6 +405,7 @@ def generate_launch_description():
     launchDescriptionObject.add_action(rviz_node)
     launchDescriptionObject.add_action(spawn_urdf_node)
     launchDescriptionObject.add_action(robot_state_publisher_node)
+    launchDescriptionObject.add_action(robot_controller_node)
     # launchDescriptionObject.add_action(joint_state_publisher_gui_node)
     launchDescriptionObject.add_action(gz_bridge_node)
     launchDescriptionObject.add_action(gz_image_bridge_node)

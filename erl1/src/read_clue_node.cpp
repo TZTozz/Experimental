@@ -22,11 +22,6 @@ class ReadClueAction : public plansys2::ActionExecutorClient
     
       this->set_parameter(rclcpp::Parameter("rate", 2.0));
 
-      // Subscriber to marker_info
-      this->declare_parameter<std::string>("marker_info_topic", "marker_info");       //name for declaring, default name
-      std::string topic_name;
-      this->get_parameter("marker_info_topic", topic_name);
-
       subscription_ = this->create_subscription<aruco_opencv_msgs::msg::ArucoDetection>(
         "/aruco_detections",
         rclcpp::SensorDataQoS(),

@@ -42,14 +42,14 @@ class Oracle(Node):
         # config/clues.yaml (loaded by oracle.launch.py) overrides these values.
         defaults = {
             'marker_ids': [1, 2, 3, 4],
-            'locations': ['a', 'b', 'c', 'd'],
+            'locations': ['A', 'B', 'C', 'D'],
             'descriptions': ['There is a clue in C.',
                              'Here is the key!',
                              'The treasure is in D, but you need the key: it is in B.',
                              'Here is the treasure! You can open it only if you have the key.'],
-            'clue_locations': ['c', '', '', ''],
-            'key_locations': ['', '', 'b', ''],
-            'treasure_locations': ['', '', 'd', ''],
+            'clue_locations': ['C', '', '', ''],
+            'key_locations': ['', '', 'B', ''],
+            'treasure_locations': ['', '', 'D', ''],
             'key_here': [False, True, False, False],
             'treasure_here': [False, False, False, True],
         }
