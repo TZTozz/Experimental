@@ -39,9 +39,6 @@ def generate_launch_description():
 
     # Config files
     controller_params = os.path.join(pkg_erl1, 'config', 'robot_controller.yaml')
-    # UNUSED in this launch file (commented out instead of deleted):
-    # velocity_params = os.path.join(pkg_erl1, 'config', 'velocity_node.yaml')
-    # treasure_params = os.path.join(pkg_erl1, 'config', 'treasure_finder.yaml')
     pddl_params = os.path.join(pkg_erl1, 'config', 'action_node.yaml')
 
 

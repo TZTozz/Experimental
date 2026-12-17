@@ -26,14 +26,12 @@ find_package(aruco_opencv_msgs REQUIRED)
 
 ament_python_install_package(scripts)
 
-add_executable(VelocityNode src/velocity_node.cpp)
 add_executable(MoveTo src/move_to_node.cpp)
 add_executable(ClaimTreasure src/claim_treasure_node.cpp)
 add_executable(PickKey src/pick_key_node.cpp)
 add_executable(ReadClue src/read_clue_node.cpp)
 add_executable(get_plan_and_execute src/getplan_and_execute.cpp)
 add_executable(SearchMarker src/search_marker_node.cpp)
-ament_target_dependencies(VelocityNode rclcpp std_msgs custom_msgs geometry_msgs)
 
 ament_target_dependencies(get_plan_and_execute
   rclcpp
@@ -104,7 +102,6 @@ install(DIRECTORY
 )
 
 install(TARGETS
-  VelocityNode
   MoveTo
   ClaimTreasure
   PickKey
