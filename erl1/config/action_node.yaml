@@ -1,11 +1,16 @@
 /**:
   ros__parameters:
     rate: 2.0
+    detected_marker_topic: "/detected_marker_id"
+    get_clue_service: "/get_clue"
+    marker_wait_timeout_sec: 5.0
+    treasure_claimed_topic: "/treasure_claimed"
 
 search_marker_node:
   ros__parameters:
     action_name: "search_marker"
     hint_timeout_sec: 8.0
+    treasure_image_path: ""    
 
 read_clue_node:
   ros__parameters:

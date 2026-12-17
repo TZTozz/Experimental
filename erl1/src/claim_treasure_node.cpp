@@ -4,6 +4,7 @@
 #include "std_msgs/msg/int32.hpp"
 #include "treasure_hunt_interfaces/srv/get_clue.hpp"
 
+#include "std_msgs/msg/bool.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
@@ -43,6 +44,16 @@ public:
       std::bind(&ClaimTreasureAction::marker_id_callback, this, std::placeholders::_1));
 
     getclue_client_ = this->create_client<GetClue>(get_clue_srv);
+
+    this->declare_parameter<std::string>("treasure_claimed_topic", "/treasure_claimed");
+    const std::string claimed_topic = this->get_parameter("treasure_claimed_topic").as_string();
+
+    treasure_claimed_pub_ = this->create_publisher<std_msgs::msg::Bool>(
+      claimed_topic, latched_qos);
+
+    std_msgs::msg::Bool reset_msg;
+    reset_msg.data = false;
+    treasure_claimed_pub_->publish(reset_msg);
   }
 
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
@@ -136,6 +147,9 @@ private:
               << "%]  " << std::flush;
 
     if (progress_ >= 1.0f) {
+      std_msgs::msg::Bool claimed_msg;
+      claimed_msg.data = true;
+      treasure_claimed_pub_->publish(claimed_msg);
       std::cout << std::endl;
       finish(true, 1.0, "Claiming treasure completed");
       return;
@@ -159,6 +173,7 @@ private:
 
   rclcpp::Subscription<std_msgs::msg::Int32>::SharedPtr marker_id_sub_;
   rclcpp::Client<GetClue>::SharedPtr getclue_client_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr treasure_claimed_pub_;
 };
 
 int main(int argc, char ** argv)
