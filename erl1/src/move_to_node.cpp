@@ -31,22 +31,21 @@ public:
     );
   }
 
-  rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
-  on_activate(const rclcpp_lifecycle::State & previous_state) override
-  {
-    ++goal_seq_;
-    goal_sent_ = false;
-    nav_finished_ = false;
-    nav_succeeded_ = false;
-    progress_ = 0.0;
-    return ActionExecutorClient::on_activate(previous_state);
-  }
+  // rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
+  // on_activate(const rclcpp_lifecycle::State & previous_state) override
+  // {
+  //   ++goal_seq_;
+  //   goal_sent_ = false;
+  //   nav_finished_ = false;
+  //   nav_succeeded_ = false;
+  //   progress_ = 0.0;
+  //   return ActionExecutorClient::on_activate(previous_state);
+  // }
 
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
   // called when move_to ends, fails or is cancelled
   on_deactivate(const rclcpp_lifecycle::State & previous_state) override
   {
-    ++goal_seq_;
     if (nav2_client_->action_server_is_ready()) {
       nav2_client_->async_cancel_all_goals();
     }
@@ -110,6 +109,9 @@ private:
       goal_msg.pose = goal_pose;
 
       uint64_t seq = ++goal_seq_;  // <-- save ticket number for this specific goal
+      nav_finished_  = false; 
+      nav_succeeded_ = false;
+      progress_      = 0.0;
       rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions send_goal_options;
       send_goal_options.result_callback =
         [this, wp_to_navigate, seq](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult & result)
@@ -166,7 +168,6 @@ private:
     send_feedback(progress_, "Moving to " + wp_to_navigate);
 
     if (rem_dist < 0.6) {
-       ++goal_seq_;
       if (nav2_client_->action_server_is_ready()) {
         nav2_client_->async_cancel_all_goals();
       }
