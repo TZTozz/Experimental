@@ -4,8 +4,8 @@ bt_navigator:
     robot_base_frame: link_chassis
     odom_topic: /odom
     bt_loop_duration: 10
-    default_server_timeout: 20
-    wait_for_service_timeout: 1000
+    default_server_timeout: 1000 # default is 20
+    wait_for_service_timeout: 5000 #was 1000
     action_server_result_timeout: 900.0
     navigators: ["navigate_to_pose", "navigate_through_poses"]
     navigate_to_pose:
@@ -60,11 +60,11 @@ controller_server:
       debug_trajectory_details: True
       min_vel_x: 0.0
       min_vel_y: 0.0
-      max_vel_x: 0.22
+      max_vel_x: 4.22 #was 0.22
       max_vel_y: 0.0
       max_vel_theta: 2.84
       min_speed_xy: 0.0
-      max_speed_xy: 0.22
+      max_speed_xy: 4.22 #was 0.22
       min_speed_theta: 0.0
       # Add high threshold velocity for turtlebot 3 issue.
       # https://github.com/ROBOTIS-GIT/turtlebot3_simulations/issues/75
